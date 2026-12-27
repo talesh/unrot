@@ -1,0 +1,154 @@
+/* styles.css — Shorts Rot visual degradation.
+ *
+ * Two inline CSS custom properties drive everything, set by content.js on the
+ * player container:
+ *   --rot   0..1   capped severity. Used wherever a value must stay bounded
+ *                  (animation durations, contrast/saturate floors).
+ *   --over  0..0.8 overdrive on top of --rot (severity 1.0 → 1.8, i.e. 15 → 25
+ *                  shorts). Added to amplitudes/opacity so effects push PAST the
+ *                  old maximum.
+ *
+ * Amplitude-style effects use the combined magnitude (var(--rot) + var(--over)),
+ * which reaches ~1.8 in overdrive. At --rot:0 everything resolves to "no effect".
+ *
+ * The `.shorts-rot` class is applied to the YouTube player container while
+ * watching a Short past the clean threshold. `.rot-burst` is added briefly
+ * (~120ms) by content.js for hard glitch flashes.
+ */
+
+.shorts-rot {
+  --rot: 0;
+  --over: 0;
+}
+
+/* Combined magnitude used by amplitude effects (0 → ~1.8). */
+.shorts-rot {
+  --mag: calc(var(--rot) + var(--over));
+}
+
+/* --- Quality reduction (visual fallback) + steady jitter on the video ---
+ * Heavy blur + reduced contrast reads as "low bitrate / low res". image-rendering
+ * pixelated nudges scaled frames toward blockiness. This layers on top of the
+ * REAL low quality forced via player-bridge.js, so degradation is always visible
+ * even if YouTube re-upgrades the actual stream quality. */
+.shorts-rot video.html5-main-video,
+.shorts-rot video {
+  filter:
+    blur(calc(var(--mag) * 4px))
+    contrast(calc(1 - var(--rot) * 0.4))
+    saturate(calc(1 - var(--rot) * 0.3));
+  image-rendering: pixelated;
+  /* Durations key off --rot (capped at 1) so they can never go negative. */
+  animation: shorts-rot-jitter calc(0.6s - var(--rot) * 0.45s) steps(2, end) infinite;
+  will-change: transform, filter;
+}
+
+@keyframes shorts-rot-jitter {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(calc(var(--mag) * -2px), calc(var(--mag) * 1px)); }
+  50% { transform: translate(calc(var(--mag) * 2px), calc(var(--mag) * -1px)); }
+  75% { transform: translate(calc(var(--mag) * -1px), calc(var(--mag) * 2px)); }
+  100% { transform: translate(0, 0); }
+}
+
+/* --- Steady glitch overlay: RGB split + slice displacement ---
+ * A clip-path slice animation on the video plus a chromatic drop-shadow that
+ * grows with severity. */
+.shorts-rot video {
+  animation:
+    shorts-rot-jitter calc(0.6s - var(--rot) * 0.45s) steps(2, end) infinite,
+    shorts-rot-glitch calc(3s - var(--rot) * 2.5s) steps(1, end) infinite;
+}
+
+@keyframes shorts-rot-glitch {
+  0%, 100% {
+    clip-path: inset(0 0 0 0);
+    filter:
+      blur(calc(var(--mag) * 4px))
+      contrast(calc(1 - var(--rot) * 0.4))
+      saturate(calc(1 - var(--rot) * 0.3))
+      drop-shadow(calc(var(--mag) * 4px) 0 0 rgba(255, 0, 60, 0.5))
+      drop-shadow(calc(var(--mag) * -4px) 0 0 rgba(0, 200, 255, 0.5));
+  }
+  20% {
+    clip-path: inset(calc(var(--mag) * 30%) 0 calc(var(--mag) * 55%) 0);
+    transform: translate(calc(var(--mag) * 7px), 0);
+  }
+  21% {
+    clip-path: inset(calc(var(--mag) * 60%) 0 calc(var(--mag) * 10%) 0);
+    transform: translate(calc(var(--mag) * -7px), 0);
+  }
+  40% {
+    clip-path: inset(calc(var(--mag) * 10%) 0 calc(var(--mag) * 70%) 0);
+    transform: translate(calc(var(--mag) * 5px), 0);
+  }
+  41% {
+    clip-path: inset(0 0 0 0);
+    transform: translate(0, 0);
+  }
+}
+
+/* --- Hard glitch burst, toggled by content.js for ~120ms ---
+ * A severe tearing flash: strong RGB split, large slice offset, hue shift. */
+.shorts-rot.rot-burst video {
+  animation: none !important;
+  filter:
+    blur(calc(2px + var(--mag) * 5px))
+    contrast(1.7)
+    hue-rotate(calc(var(--mag) * 50deg))
+    drop-shadow(calc(8px + var(--mag) * 12px) 0 0 rgba(255, 0, 60, 0.85))
+    drop-shadow(calc(-8px - var(--mag) * 12px) 0 0 rgba(0, 200, 255, 0.85)) !important;
+  transform: translate(calc(var(--mag) * 14px), calc(var(--mag) * -5px)) skewX(calc(var(--mag) * 5deg)) !important;
+  clip-path: inset(calc(var(--mag) * 40%) 0 calc(var(--mag) * 20%) 0) !important;
+}
+
+/* --- Perlin-noise glitch overlay (canvas added by content.js) --- */
+.shorts-rot-noise {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9998;
+  mix-blend-mode: screen;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 0.4s linear;
+}
+
+/* A scanline/tearing veil over the whole player during bursts and high severity. */
+.shorts-rot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: calc(var(--mag) * 0.18);
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.25) 0px,
+    rgba(0, 0, 0, 0.25) 1px,
+    transparent 2px,
+    transparent 3px
+  );
+  mix-blend-mode: multiply;
+}
+
+.shorts-rot.rot-burst::after {
+  opacity: 0.7;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.15) 0px,
+      rgba(255, 255, 255, 0.15) 2px,
+      transparent 3px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.4) 0px,
+      rgba(0, 0, 0, 0.4) 1px,
+      transparent 2px,
+      transparent 4px
+    );
+}

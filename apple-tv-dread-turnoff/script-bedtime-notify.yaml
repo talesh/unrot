@@ -1,0 +1,32 @@
+# Script: Bedtime notify (script.bedtime_notify)
+#
+# Settings > Automations & scenes > Scripts > Create script >
+# three-dot menu > Edit in YAML. Paste, then save.
+# The entity id must be script.bedtime_notify.
+alias: Bedtime notify
+description: Draws a message into the bedtime camera image, then fires the camera's motion sensor so the Apple TV shows it.
+mode: queued
+fields:
+  message:
+    description: Text to show. A | forces a line break. No double quotes.
+    example: Bed at 8:30.|Nothing new.
+  level:
+    description: calm, warn or urgent
+    example: calm
+sequence:
+  - action: shell_command.bedtime_render
+    data:
+      message: "{{ message }}"
+      level: "{{ level | default('calm') }}"
+  # Each pop-up needs the sensor to go off, then on.
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.bedtime_trigger
+  - delay: "00:00:02"
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.bedtime_trigger
+  - delay: "00:00:10"
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.bedtime_trigger

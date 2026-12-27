@@ -1,0 +1,49 @@
+# Automation: Bedtime lights out
+#
+# Settings > Automations & scenes > Create automation >
+# three-dot menu > Edit in YAML. Paste, then save.
+#
+# Change before you use it:
+#   - media_player.living_room_apple_tv -> your Apple TV's media player entity
+#   - 20:40:00 (two places) and 05:00:00
+alias: Bedtime lights out
+description: At 20:40, sleeps the Apple TV if it is awake. Until 05:00, waking it gets a warning pop-up, then sleep 60 seconds later.
+# single + silent: one countdown at a time, extra triggers are dropped.
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: time
+    at: "20:40:00"
+    id: lights_out
+  - trigger: state
+    entity_id: media_player.living_room_apple_tv
+    from: ["off", "standby"]
+    id: caught
+conditions:
+  - condition: time
+    after: "20:40:00"
+    before: "05:00:00"
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: media_player.living_room_apple_tv
+        state: ["off", "standby", "unavailable", "unknown"]
+actions:
+  - if:
+      - condition: trigger
+        id: caught
+    then:
+      - action: script.bedtime_notify
+        data:
+          level: urgent
+          message: Nice try.|Going dark in 60 seconds.
+      # The script takes about 12 seconds. 12 + 48 = 60.
+      - delay: "00:00:48"
+  # Pause is allowed to fail: some apps have nothing to pause.
+  - action: media_player.media_pause
+    continue_on_error: true
+    target:
+      entity_id: media_player.living_room_apple_tv
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.living_room_apple_tv

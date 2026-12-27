@@ -1,0 +1,51 @@
+# Automation: Bedtime reminders
+#
+# Settings > Automations & scenes > Create automation >
+# three-dot menu > Edit in YAML. Paste, then save.
+#
+# Change before you use it:
+#   - media_player.living_room_apple_tv -> your Apple TV's media player entity
+#   - the times and the messages
+#
+# The trigger id and the key in `messages` must match.
+alias: Bedtime reminders
+description: Escalating bedtime pop-ups on the Apple TV from 19:30 to 20:39, only while the Apple TV is awake.
+mode: queued
+triggers:
+  - {trigger: time, at: "19:30:00", id: "19:30"}
+  - {trigger: time, at: "19:45:00", id: "19:45"}
+  - {trigger: time, at: "20:00:00", id: "20:00"}
+  - {trigger: time, at: "20:15:00", id: "20:15"}
+  - {trigger: time, at: "20:25:00", id: "20:25"}
+  - {trigger: time, at: "20:30:00", id: "20:30"}
+  - {trigger: time, at: "20:35:00", id: "20:35"}
+  - {trigger: time, at: "20:36:00", id: "20:36"}
+  - {trigger: time, at: "20:37:00", id: "20:37"}
+  - {trigger: time, at: "20:38:00", id: "20:38"}
+  - {trigger: time, at: "20:39:00", id: "20:39"}
+conditions:
+  # "Awake at all", not "playing". The playing/paused state is not reliable
+  # after a pop-up. See the README.
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: media_player.living_room_apple_tv
+        state: ["off", "standby", "unavailable", "unknown"]
+actions:
+  - variables:
+      messages:
+        "19:30": ["calm", "Evening. Bed at 8:30.|Finish this one. Nothing new."]
+        "19:45": ["calm", "Friendly reminder:|the next episode is a trap."]
+        "20:00": ["calm", "30 minutes left.|Autoplay is not your friend."]
+        "20:15": ["warn", "15 minutes.|I am being very patient."]
+        "20:25": ["warn", "5 minutes.|I have noticed you are still here."]
+        "20:30": ["warn", "It is 8:30. That was the deal.|Wrap. It. Up."]
+        "20:35": ["urgent", "Past bedtime.|At 8:40, I take the TV."]
+        "20:36": ["urgent", "4 minutes.|This is not a drill."]
+        "20:37": ["urgent", "3 minutes.|The TV has stopped asking."]
+        "20:38": ["urgent", "2 minutes.|Last chance to leave with dignity."]
+        "20:39": ["urgent", "1 minute.|Save your place. Say goodbye."]
+  - action: script.bedtime_notify
+    data:
+      level: "{{ messages[trigger.id][0] }}"
+      message: "{{ messages[trigger.id][1] }}"

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Shorts Rot",
+  "version": "1.0.0",
+  "description": "Progressively degrades your YouTube Shorts experience the more Shorts you watch. Resets daily. Shorts only.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": ["*://www.youtube.com/*"],
+      "js": ["player-bridge.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

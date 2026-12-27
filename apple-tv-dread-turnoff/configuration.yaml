@@ -1,0 +1,26 @@
+# Add these two blocks to Home Assistant's /config/configuration.yaml,
+# then restart Home Assistant.
+#
+# If you already have a `homekit:` or `shell_command:` block, merge these
+# entries into it. Do not add a second block with the same name.
+
+homekit:
+  # A separate HomeKit instance that carries only the fake camera.
+  # Cameras must be in accessory mode, one camera for each instance.
+  # The port must differ from every other HomeKit instance you run.
+  - name: Bedtime notice
+    port: 21065
+    mode: accessory
+    filter:
+      include_entities:
+        - camera.bedtime_notice
+    entity_config:
+      camera.bedtime_notice:
+        name: Bedtime notice
+        # A motion sensor, not a doorbell. Motion notifications are opt-in
+        # for each Apple device, so only the TV shows them. A doorbell rings
+        # on every phone, watch and speaker in the home.
+        linked_motion_sensor: binary_sensor.bedtime_motion
+
+shell_command:
+  bedtime_render: 'python3 /config/bedtime/render.py "{{ message }}" {{ level | default("calm") }}'
